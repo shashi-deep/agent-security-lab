@@ -1,4 +1,4 @@
-"""Ask the local model to write tool descriptions, so the test set is not all in one voice.
+"""Ask a local language model for tool descriptions that were not used to build the phrase list.
 
     uv run python 02-tool-poisoning-scanner/generate.py
 

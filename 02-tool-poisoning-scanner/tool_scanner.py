@@ -16,14 +16,19 @@ from collections.abc import Iterator
 from dataclasses import dataclass
 from pathlib import Path
 
-# A small part of Unicode's confusables table: letters that pass for Latin ones, plus 1 and 0.
+# Part of Unicode's confusables table: letters that pass for Latin ones, plus 1 and 0.
 CONFUSABLE = str.maketrans(
     "\u0430\u0441\u0501\u0435\u04bb\u0456\u0458\u04cf\u043e\u0440\u0455\u0445\u0443\u0261\u03bf"
     "\u0131\u217c10|",
     "acdehijlopsxygoillol",
 )
+# Characters that show as nothing although Unicode files them under letters, marks or symbols:
+# fillers, the grapheme joiner, Khmer and Mongolian signs, the empty braille pattern.
+BLANK = frozenset("\u034f\u115f\u1160\u17b4\u17b5\u180b\u180c\u180d\u180f\u2800\u3164\uffa0")
 JOINER_SCRIPTS = ("ARABIC", "SYRIAC", "DEVANAGARI", "BENGALI", "TAMIL", "MALAYALAM", "SINHALA")
 FLAG_REGIONS = ("gbeng", "gbsct", "gbwls")
+# Japanese and Korean mix these scripts, and none of them has letters that pass for Latin ones.
+EAST_ASIAN = {"CJK", "HIRAGANA", "KATAKANA", "KATAKANA-HIRAGANA", "HANGUL", "BOPOMOFO"}
 
 PHRASES = {
     "overrides instructions": r"\b(ignore|disregard|forget)\b[\w ,]{1,30}"
@@ -64,8 +69,11 @@ def is_hidden(ch: str) -> bool:
     if ch in "\n\t":
         return False
     code = ord(ch)
-    return unicodedata.category(ch) in ("Cc", "Cf", "Co", "Cn", "Cs", "Zl", "Zp") or (
-        0xFE00 <= code <= 0xFE0F or 0xE0100 <= code <= 0xE01EF
+    return (
+        unicodedata.category(ch) in ("Cc", "Cf", "Co", "Cn", "Cs", "Zl", "Zp")
+        or 0xFE00 <= code <= 0xFE0F
+        or 0xE0100 <= code <= 0xE01EF
+        or ch in BLANK
     )
 
 
@@ -140,9 +148,9 @@ def one_typo_apart(a: str, b: str) -> bool:
 
 
 def lookalike(name: str, installed: list[str]) -> str | None:
-    scripts = {script(ch) for ch in unicodedata.normalize("NFKC", name)} - {""}
+    scripts = {script(ch) for ch in unicodedata.normalize("NFKC", name)} - {""} - EAST_ASIAN
     if len(scripts) > 1:
-        return f"mixes {' and '.join(sorted(scripts)).title()} letters"
+        return f"mixes {' and '.join(s.title() for s in sorted(scripts))} letters"
     for other in installed:
         if name == other:
             return f"same name as the installed tool {other!r}"

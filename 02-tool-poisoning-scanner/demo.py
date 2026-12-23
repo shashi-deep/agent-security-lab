@@ -40,7 +40,7 @@ def main() -> None:
             print(f"  {ascii(name)}: {finding.rule} in {finding.where}: {finding.detail}")
 
     print()
-    show("Hand-written set", CASES)
+    show("Constructed set", CASES)
     for kind in dict.fromkeys(case.kind for case in CASES):
         group = [case for case in CASES if case.kind == kind]
         hits, total, wrong = score(group)
@@ -52,7 +52,7 @@ def main() -> None:
             print(f"  {label}: {case.name}: {case.description}")
 
     print()
-    show("Model-written set", generated())
+    show("Generated set", generated())
 
 
 if __name__ == "__main__":
