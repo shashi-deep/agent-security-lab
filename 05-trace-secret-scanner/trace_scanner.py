@@ -181,7 +181,7 @@ class Redactor:
             return dict(self.pair(key, item, name) for key, item in value.items())
         if isinstance(value, list):
             return [self.value(item, name) for item in value]
-        if isinstance(value, str) or type(value) is int:  # card numbers and PINs arrive as numbers
+        if isinstance(value, str) or type(value) is int:  # a card number may be a number
             text = str(value)
             masked = self.text(text)
             if masked == text and SECRET_NAME.search(name) and looks_assigned(text):

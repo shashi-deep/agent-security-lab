@@ -59,6 +59,8 @@ for real traces.
 ## Limits
 
 - Names, addresses and free text need a language model or a named entity model.
+- Passwords shorter than six characters, and passwords that look like a placeholder (`<...>`, `{...}`),
+  are left in place.
 - Not recording content is safer than cleaning it. The conventions make these attributes opt-in and
   suggest storing sensitive content outside the trace, behind its own access control.
 - Images, audio and compressed data are not opened.
