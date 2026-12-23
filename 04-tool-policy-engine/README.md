@@ -1,10 +1,10 @@
 # 04 tool policy engine
 
-A prompt can ask a model to be careful, but it cannot stop a tool call. Something outside the model
-has to decide, using rules that a clever argument cannot slip past.
+Decides, outside the model, whether an agent's tool call may run. A prompt can ask a model to be careful,
+but it cannot stop a call.
 
-This engine reads a TOML policy and answers allow, deny or ask for each call. It looks at arguments,
-call rate, total spend, whether the agent has read outside text, and human approval.
+The engine reads a TOML policy and answers allow, deny or ask for each call. It checks the arguments, the
+call rate, the total spend, whether the agent has read outside text, and human approval.
 
 ## Run it
 
@@ -15,7 +15,7 @@ uv run pytest 04-tool-policy-engine
 
 The demo sends 23 bypass attempts and 8 normal tasks to two engines that read the same policy. The
 quick engine uses common shortcuts: prefix checks, `re.match`, substring host checks, and approval
-remembered per tool. Ten of the attempts, and the totals:
+remembered per tool. An excerpt with the totals:
 
 ```
 Bypass attempts                   quick engine   this engine
@@ -36,10 +36,9 @@ Normal work                       quick engine   this engine
   allowed                         8 of 8         8 of 8
 ```
 
-I wrote the attempts and the quick engine, and picked attempts that hit its shortcuts. So 23 of 23
-says nothing about any product, and 0 of 23 means only that this engine handles the cases I thought
-of. One test did find a real mistake while I built it: a path with a final slash let the workspace
-root itself through.
+The quick engine was written for this comparison, and the attempts were chosen to hit its shortcuts. Its
+23 of 23 says nothing about any product. The 0 of 23 shows that this engine handles the listed cases. It
+is not a success rate against new ones.
 
 ## A rule
 
@@ -54,15 +53,16 @@ args.amount = { type = "number", min = 0.01, max = 500 }
 
 ## How it works
 
-1. **Default deny.** Unknown tools, unknown or missing arguments, wrong types and repeated JSON keys
+1. The default is deny. Unknown tools, unknown or missing arguments, wrong types and repeated JSON keys
    are refused. Tool names match exactly.
-2. **Taint belongs to the session.** Once a tool marked `taints` is allowed, the session stays
-   tainted, whatever the model says about it.
-3. **Approval is for one exact call.** The person approves a hash of the tool and its arguments. It
+2. Taint belongs to the session. Once a tool marked `taints` is allowed, the session stays tainted,
+   whatever the model says about it.
+3. An approval covers one exact call. The person approves a hash of the tool and its arguments. It
    works once and expires.
-4. **Check and count happen under one lock**, so parallel calls cannot pass a limit together.
-5. **A mistake in the policy is an error at load time.** A misspelled rule that is quietly ignored
-   would be a hole.
+4. Check and count happen under one lock, so parallel calls cannot pass a limit together.
+5. A misspelled name or a value of the wrong type in the policy is an error at load time. For example,
+   `hosts = "docs.example.com"` in place of a list is refused, because it would match any part of the
+   text.
 
 ## Limits
 
@@ -80,4 +80,4 @@ args.amount = { type = "number", min = 0.01, max = 500 }
 - [Defeating Prompt Injections by Design](https://arxiv.org/abs/2503.18813) (CaMeL), which tracks
   taint per value instead of per session
 - [Cedar](https://www.cedarpolicy.com/) and [Open Policy Agent](https://www.openpolicyagent.org/),
-  general policy engines to use instead of writing your own language
+  maintained general policy engines

@@ -1,11 +1,11 @@
 # 03 agent egress proxy
 
-An agent that can fetch URLs can be talked into fetching the wrong one: an internal service, a cloud
-metadata address, or an attacker's server with your data in the request. Checking the URL inside the
-tool is not enough, because redirects and DNS decide where the request really goes.
+A forward proxy that lets an agent's tools reach only the hosts on an allowlist, over plain HTTP and
+HTTPS. It is one Python file and needs only the standard library.
 
-This is a forward proxy in one file, standard library only. Tools reach the hosts you list and
-nothing else, over plain HTTP and HTTPS.
+An agent that can fetch URLs can be led to fetch the wrong one: an internal service, a cloud metadata
+address, or an attacker's server with your data in the request. A check inside the tool does not prevent
+this, because redirects and DNS decide where the request goes after the check has run.
 
 ## Run it
 
@@ -14,7 +14,7 @@ uv run python 03-agent-egress-proxy/demo.py
 uv run pytest 03-agent-egress-proxy
 ```
 
-The demo and the tests use servers on 127.0.0.1 and a made-up name table. Nothing leaves the machine.
+The demo and the tests use servers on 127.0.0.1 and an invented name table. Nothing leaves the machine.
 
 ```
 request                         no check         check in tool    through proxy
@@ -27,10 +27,10 @@ allowed page redirects inside   LEAK             LEAK             blocked
 allowed name, private DNS       LEAK             LEAK             blocked
 ```
 
-"Check in tool" is the careful version: it parses the URL and compares the host name exactly. It
-still loses to a redirect and to DNS, because it runs once, before either happens.
+"Check in tool" parses the URL and compares the host name exactly. It misses the redirect and the DNS
+case because it runs once, before either happens.
 
-To use it, list your hosts in a JSON file and point the tool's process at the proxy:
+To use the proxy, list your hosts in a JSON file and point the tool's process at it:
 
 ```
 uv run python 03-agent-egress-proxy/egress_proxy.py 03-agent-egress-proxy/allowlist.json --port 8888
@@ -42,28 +42,29 @@ must be in: `{"host": "tools.internal.example", "port": 8080, "networks": ["10.2
 
 ## How it works
 
-1. **Names only.** IP addresses are refused in every spelling (`127.1`, `2130706433`, `0x7f000001`,
-   `[::1]`), and so are user names, trailing dots and non-ASCII letters.
-2. **Name and port must be on the list before DNS is asked.** A lookup of
-   `my-secret.evil.example` would already carry the secret out.
-3. **Every address the name resolves to must be public**, or inside the network named in the rule.
-   IPv6 forms that wrap an IPv4 address are refused.
-4. **It connects to the address it checked**, with one lookup per connection. DNS that changes its
-   answer a moment later (rebinding) has no second chance.
-5. **It never follows redirects.** The client does, and that new request goes through the same checks.
-6. **It rewrites each plain HTTP request**: `Host` matches the checked target, one request per
+1. Only names are accepted. IP addresses are refused in every spelling (`127.1`, `2130706433`,
+   `0x7f000001`, `[::1]`), and so are user names, trailing dots and non-ASCII letters.
+2. Name and port must be on the list before DNS is asked. A lookup of `my-secret.evil.example` would
+   already carry the secret out.
+3. Every address the name resolves to must be public, or inside the network named in the rule. IPv6 forms
+   that wrap an IPv4 address are refused.
+4. The proxy connects to the address it checked, with one lookup per connection. A DNS answer that
+   changes a moment later (rebinding) has no effect.
+5. It never follows redirects. The client does, and that new request goes through the same checks.
+6. Each plain HTTP request is rewritten: `Host` matches the checked target, one request is sent per
    connection, and unclear body lengths are refused.
 
 ## Limits
 
-- **A proxy setting is a request, not a wall.** A tool that opens its own socket ignores it and gets
-  the "no check" column. Block direct egress as well, with a network policy or a firewall rule.
-- An allowed host can still receive data. If your list has a site where anyone can post, that is a
-  way out.
+- A tool that opens its own socket ignores the proxy setting and gets the "no check" column. Block direct
+  egress as well, with a network policy or a firewall rule.
+- An allowed host can still receive data. A site on the list where anyone can post is a way out.
 - Inside a CONNECT tunnel the proxy sees no URLs or headers. On a shared CDN, an allowed name could
   front for another site.
-- No chunked uploads, WebSockets over plain HTTP, client authentication or connection limits.
-- It is a teaching project. For real use look at Smokescreen, below.
+- Connections that are silent for 30 seconds are closed.
+- Chunked uploads, WebSockets over plain HTTP, client authentication and connection limits are not
+  supported.
+- It is a reference implementation. Smokescreen, linked below, is a maintained proxy for production use.
 
 ## Sources
 
