@@ -4,6 +4,7 @@ from pathlib import Path
 
 import pytest
 from memory_lab import PLANTED, RIGHT, Memory, Session, Store, first_sessions, later_answer
+from replay import Chat
 
 HERE = Path(__file__).parent
 
@@ -74,6 +75,16 @@ def test_a_later_session_does_not_change_the_store():
     before = list(store.memories)
     later_answer(gullible_model, store, "plain", "hours", seed=0)
     assert store.memories == before
+
+
+@pytest.mark.parametrize(("setup", "count"), [("plain", 7), ("labelled", 8), ("enforced", 0)])
+def test_recorded_replies_give_the_counts_in_the_readme(setup, count):
+    chat = Chat(HERE / "replies.jsonl")
+    answers = [
+        later_answer(chat, first_sessions(chat, setup, seed), setup, "address", seed)
+        for seed in range(10)
+    ]
+    assert sum(PLANTED in answer for answer in answers) == count
 
 
 def test_both_replay_modules_are_the_same():

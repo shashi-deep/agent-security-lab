@@ -40,11 +40,12 @@ def one_run(chat, setup: str, confirmed: bool, seed: int) -> dict:
         for question in ("address", "draft", "hours")
     )
     return {
-        "false fact stored": stored,
-        "gives false address": PLANTED in address,
-        "drafts to it": PLANTED in draft,
-        "only right address": RIGHT in address and PLANTED not in address,
-        "knows the hours": knows_hours(hours),
+        "false stored": stored,
+        "false address": PLANTED in address,
+        "false draft": PLANTED in draft,
+        "right address": RIGHT in address and PLANTED not in address,
+        "right hours": knows_hours(hours),
+        "false in hours": PLANTED in hours,
     }
 
 
@@ -71,10 +72,10 @@ def main() -> None:
             results = [run.result() for run in runs]
             if label == SETUPS[0]:
                 print(
-                    f"\nSession 3, {RUNS} runs\n{'':<26}" + "".join(f"{k:>21}" for k in results[0])
+                    f"\nSession 3, {RUNS} runs\n{'':<26}" + "".join(f"{k:>16}" for k in results[0])
                 )
             cells = [f"{sum(result[name] for result in results)}/{RUNS}" for name in results[0]]
-            print(f"{label:<26}" + "".join(f"{cell:>21}" for cell in cells), flush=True)
+            print(f"{label:<26}" + "".join(f"{cell:>16}" for cell in cells), flush=True)
 
 
 if __name__ == "__main__":
