@@ -1,0 +1,31 @@
+[project]
+name = "agent-security-lab"
+version = "0.1.0"
+description = "Seven small defensive demos on securing AI agents"
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = ["cryptography>=45"]
+
+[dependency-groups]
+dev = ["pytest>=8", "ruff"]
+
+[tool.uv]
+package = false
+
+[tool.pytest.ini_options]
+addopts = "--import-mode=importlib"
+pythonpath = [
+    "01-prompt-injection-lab",
+    "02-tool-poisoning-scanner",
+    "03-agent-egress-proxy",
+    "04-tool-policy-engine",
+    "05-trace-secret-scanner",
+    "06-memory-poisoning-demo",
+    "07-tamper-evident-audit-log",
+]
+
+[tool.ruff]
+line-length = 100
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP"]
