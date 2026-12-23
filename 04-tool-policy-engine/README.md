@@ -15,7 +15,7 @@ uv run pytest 04-tool-policy-engine
 
 The demo sends 23 bypass attempts and 8 normal tasks to two engines that read the same policy. The
 quick engine uses common shortcuts: prefix checks, `re.match`, substring host checks, and approval
-remembered per tool.
+remembered per tool. Ten of the attempts, and the totals:
 
 ```
 Bypass attempts                   quick engine   this engine

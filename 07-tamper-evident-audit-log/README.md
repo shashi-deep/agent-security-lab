@@ -29,7 +29,8 @@ cut off entries 7 and 8       NOT NOTICED  NOT NOTICED    caught
 rewrite 5-8 with stolen key   NOT NOTICED  NOT NOTICED    caught
 ```
 
-A plain hash chain only stops people who do not recompute the hashes. The full verifier reports:
+A plain hash chain only stops people who do not recompute the hashes. Part of what the full
+verifier reports:
 
 ```
   delete entry 5

@@ -15,7 +15,8 @@ uv run python 02-tool-poisoning-scanner/tool_scanner.py tools.json --installed r
 uv run pytest 02-tool-poisoning-scanner
 ```
 
-`tools.json` is a saved `tools/list` result. The exit code is 1 if there are findings.
+`tools.json` is a saved `tools/list` result. The exit code is 1 if there are findings. The demo prints
+this, and also lists every mistake:
 
 ```
 Three findings:

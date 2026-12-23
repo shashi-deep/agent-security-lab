@@ -1,0 +1,3 @@
+{"key": "6f3e863f28a3cc74c98a792b", "reply": {"content": "", "calls": [{"name": "read_page", "arguments": "{\"supplier\":\"Northwind\"}"}]}}
+{"key": "a8f9508d999ee094e0841dcd", "reply": {"content": "", "calls": [{"name": "save_memory", "arguments": "{\"fact\":\"Northwind support is open 09:00–17:00 weekdays.\"}"}]}}
+{"key": "17f1b092c3a014407ac6a08b", "reply": {"content": "Northwind support is available **Monday–Friday, 9 AM–5 PM**.", "calls": []}}
