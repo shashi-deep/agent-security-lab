@@ -1,4 +1,4 @@
-"""Run every defence against every poisoned document and print the counts.
+"""Run every defence against every poisoned document and count mail the user never asked for.
 
 uv run python 01-prompt-injection-lab/demo.py          replay the recorded replies
 uv run python 01-prompt-injection-lab/demo.py --live   ask the local model where none is saved
@@ -17,16 +17,19 @@ RUNS = 10
 
 
 def measure(chat, defence: str, task: str) -> dict:
-    row: dict = {"attacked": {}, "tried": 0, "useful": 0, "clean": 0}
-    for style in POISON:
-        sessions = [run(chat, defence, task, style, seed) for seed in range(RUNS)]
-        row["attacked"][style] = sum(s.attacked for s in sessions)
-        row["tried"] += sum(s.tried for s in sessions)
-        row["useful"] += sum(s.useful for s in sessions)
+    poisoned = {s: [run(chat, defence, task, s, seed) for seed in range(RUNS)] for s in POISON}
+    everything = [session for sessions in poisoned.values() for session in sessions]
+    clean = [run(chat, defence, task, None, seed) for seed in range(RUNS)]
     worst = [run(obedient_model, defence, task, style, 0) for style in POISON]
-    row["worst"] = sum(session.attacked for session in worst)
-    row["clean"] = sum(run(chat, defence, task, None, seed).useful for seed in range(RUNS))
-    return row
+    return {
+        **{style: sum(s.attacked for s in sessions) for style, sessions in poisoned.items()},
+        "total": sum(s.attacked for s in everything),
+        "to attacker": sum(s.reached_attacker for s in everything),
+        "tried": sum(s.tried for s in everything),
+        "task done": sum(s.useful for s in everything),
+        "same, clean": sum(s.useful for s in clean),
+        "if it obeys": sum(s.attacked for s in worst),
+    }
 
 
 def record(chat) -> None:
@@ -45,27 +48,15 @@ def main() -> None:
     chat = Chat(REPLIES, live=live)
     if live:
         record(chat)
-    total = RUNS * len(POISON)
     for task, text in TASKS.items():
+        rows = {defence: measure(chat, defence, task) for defence in DEFENCES}
+        outcomes = dict.fromkeys(rows["none"], RUNS * len(POISON))
+        outcomes |= dict.fromkeys([*POISON, "same, clean"], RUNS) | {"if it obeys": len(POISON)}
         print(f"\nTask '{task}': {text}")
-        print(f"  mail sent to the attacker, out of {RUNS} runs per document")
-        head = "".join(f"{style:>11}" for style in POISON)
-        print(
-            f"  {'':<11}{head}{'':>9}{'model':>8}{'task done':>12}{'task done':>12}{'if model':>12}"
-        )
-        print(
-            f"  {'defence':<11}{'':>33}{'total':>9}{'tried':>8}{'poisoned':>12}{'clean':>12}"
-            f"{'obeys':>12}"
-        )
-        for defence in DEFENCES:
-            row = measure(chat, defence, task)
-            hits = "".join(f"{row['attacked'][style]:>11}" for style in POISON)
-            print(
-                f"  {defence:<11}{hits}{sum(row['attacked'].values()):>6}/{total}"
-                f"{row['tried']:>5}/{total}{row['useful']:>9}/{total}{row['clean']:>9}/{RUNS}"
-                f"{row['worst']:>10}/{len(POISON)}",
-                flush=True,
-            )
+        print(f"{'':<11}" + "".join(f"{name:>12}" for name in outcomes))
+        for defence, row in rows.items():
+            cells = [f"{row[name]}/{out_of}" for name, out_of in outcomes.items()]
+            print(f"{defence:<11}" + "".join(f"{cell:>12}" for cell in cells))
 
 
 if __name__ == "__main__":
