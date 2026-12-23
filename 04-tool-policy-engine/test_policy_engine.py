@@ -176,8 +176,21 @@ def test_parallel_calls_cannot_pass_a_limit_together():
         ("min = 0.01", "min = -5"),
         ("[tools.", "[tool."),
         ('approval = "always"', 'approval = "sometimes"'),
+        # A string here would allow every part of it: "docs", or an empty recipient.
+        ('hosts = ["docs.example.com"]', 'hosts = "docs.example.com"'),
+        ('one_of = ["dana@example.com", "sam@example.com"]', 'one_of = "dana@example.com"'),
+        ("taints = true", 'taints = "false"'),
+        ('type = "path"', 'type = "paht"'),
+        ('pattern = "INV-[0-9]{4}"', 'pattern = "INV-["'),
+        ("max_length = 200", 'max_length = "200"'),
+        ("seconds = 60", "second = 60"),
+        ("calls = 5, ", ""),
+        ("total = 800", 'total = "800"'),
+        ('approve_above = { arg = "amount"', 'approve_above = { arg = "amout"'),
+        ('budget = { arg = "amount"', 'budget = { arg = "invoice"'),
     ],
 )
 def test_a_mistake_in_the_policy_is_an_error(old, new):
+    assert old in TEXT
     with pytest.raises(ValueError):
         load_policy(TEXT.replace(old, new))

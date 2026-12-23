@@ -1,4 +1,4 @@
-"""Let a tool fetch seven URLs with no check, with a check inside the tool, and through the proxy.
+"""Fetch the same URLs with no check, with a check inside the tool, and through the proxy.
 
 uv run python 03-agent-egress-proxy/demo.py
 """

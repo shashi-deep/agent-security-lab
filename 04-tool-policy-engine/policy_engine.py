@@ -20,11 +20,17 @@ from dataclasses import dataclass
 from urllib.parse import urlsplit
 
 RULE_KEYS = {"args", "taints", "when_tainted", "rate", "budget", "approval", "approve_above"}
-CHECK_KEYS = {
-    "string": {"one_of", "pattern", "max_length"},
-    "number": {"min", "max"},
-    "path": {"under"},
-    "url": {"hosts"},
+NUMBER = (int, float)
+CHECK_TYPES = {
+    "string": {"one_of": list, "pattern": str, "max_length": int},
+    "number": {"min": NUMBER, "max": NUMBER},
+    "path": {"under": str},
+    "url": {"hosts": list},
+}
+LIMIT_TYPES = {
+    "rate": {"calls": int, "seconds": NUMBER},
+    "budget": {"arg": str, "total": NUMBER},
+    "approve_above": {"arg": str, "limit": NUMBER},
 }
 
 
@@ -102,6 +108,19 @@ def check_url(value, rule: dict) -> None:
 CHECKS = {"string": check_string, "number": check_number, "path": check_path, "url": check_url}
 
 
+def require(table, types: dict, where: str, optional: bool = False) -> None:
+    """Check names and types. A string in place of a list would turn `in` into a substring test."""
+    if not isinstance(table, dict) or set(table) - set(types):
+        raise ValueError(f"{where}: expected a table with {sorted(types)}, got {table!r}")
+    if missing := set() if optional else set(types) - set(table):
+        raise ValueError(f"{where}: missing {sorted(missing)}")
+    for key, value in table.items():
+        if not isinstance(value, types[key]) or isinstance(value, bool):
+            raise ValueError(f"{where}: {key} has the wrong type")
+        if isinstance(value, list) and not all(isinstance(item, str) for item in value):
+            raise ValueError(f"{where}: {key} must be a list of strings")
+
+
 def load_policy(text: str) -> dict:
     """Reject typos: a misspelled rule that is silently ignored is a hole."""
     policy = tomllib.loads(text)
@@ -114,12 +133,25 @@ def load_policy(text: str) -> dict:
             raise ValueError(f"{name}: when_tainted must be allow, ask or deny")
         if rule.get("approval", "always") != "always":
             raise ValueError(f"{name}: approval can only be 'always'")
-        for arg, check in rule.get("args", {}).items():
-            known, given = CHECK_KEYS[check["type"]], set(check) - {"type"}
-            if given - known or (check["type"] != "string" and given != known):
-                raise ValueError(f"{name}.{arg}: expected {sorted(known)}, got {sorted(given)}")
-        if "budget" in rule and rule["args"][rule["budget"]["arg"]].get("min", -1) < 0:
-            raise ValueError(f"{name}: a budget needs a number argument that cannot be negative")
+        if not isinstance(rule.get("taints", False), bool):
+            raise ValueError(f"{name}: taints must be true or false")
+        args = rule.get("args", {})
+        for arg, check in args.items():
+            kind, options = check.get("type"), {k: v for k, v in check.items() if k != "type"}
+            if kind not in CHECK_TYPES:
+                raise ValueError(f"{name}.{arg}: type must be one of {sorted(CHECK_TYPES)}")
+            require(options, CHECK_TYPES[kind], f"{name}.{arg}", optional=kind == "string")
+            try:
+                re.compile(check.get("pattern", ""))
+            except re.error as error:
+                raise ValueError(f"{name}.{arg}: bad pattern: {error}") from None
+        for key, types in LIMIT_TYPES.items():
+            if key in rule:
+                require(rule[key], types, f"{name}.{key}")
+                if "arg" in types and args.get(rule[key]["arg"], {}).get("type") != "number":
+                    raise ValueError(f"{name}.{key}: arg must name a number argument")
+        if "budget" in rule and args[rule["budget"]["arg"]]["min"] < 0:
+            raise ValueError(f"{name}: a budget needs an argument that cannot be negative")
     return policy["tools"]
 
 

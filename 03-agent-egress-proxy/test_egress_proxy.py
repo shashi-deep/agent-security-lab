@@ -4,7 +4,9 @@ import ipaddress
 import socket
 import ssl
 import threading
+import time
 
+import egress_proxy
 import pytest
 from cryptography import x509
 from cryptography.hazmat.primitives import hashes, serialization
@@ -148,10 +150,16 @@ def test_a_private_host_must_stay_in_its_own_network():
 @pytest.mark.parametrize(
     "address",
     ["0.0.0.0", "100.64.0.1", "224.0.0.1", "::1", "fe80::1", "fd00::1", "2002:7f00:1::", "::",
-     "64:ff9b::7f00:1", "64:ff9b::5db8:d70e", "::ffff:192.168.0.1", "::ffff:93.184.215.14"],
+     "64:ff9b::7f00:1", "64:ff9b::5db8:d70e", "::ffff:192.168.0.1", "::ffff:93.184.215.14",
+     "::127.0.0.1", "::10.0.0.5", "fec0::1", "::ffff:0:7f00:1"],
 )  # fmt: skip
 def test_special_addresses_are_not_public(address):
     assert not is_public(ipaddress.ip_address(address))
+
+
+@pytest.mark.parametrize("address", ["93.184.215.14", "2606:4700::6810:84e5"])
+def test_ordinary_addresses_are_public(address):
+    assert is_public(ipaddress.ip_address(address))
 
 
 def test_connects_to_the_address_it_checked(net):
@@ -233,6 +241,37 @@ def test_ambiguous_requests_are_refused(net, extra):
 )
 def test_only_absolute_http_urls_and_connect(net, line):
     assert b" 400 " in raw(net[0], f"{line}\r\n\r\n".encode())[:20]
+
+
+def test_a_long_download_is_not_cut_and_a_quiet_tunnel_is_closed(monkeypatch):
+    monkeypatch.setattr(egress_proxy, "TIMEOUT", 1)
+    with socket.create_server(("127.0.0.1", 0)) as listener:
+        port = listener.getsockname()[1]
+        entry = {"host": "docs.test", "port": port, "networks": LOCAL}
+        with EgressProxy(Policy.load([entry], resolve=lookup)) as proxy:
+            threading.Thread(target=proxy.serve_forever, args=(0.02,), daemon=True).start()
+            with socket.create_connection(proxy.server_address, 10) as client:
+                client.sendall(f"CONNECT docs.test:{port} HTTP/1.1\r\n\r\n".encode())
+                upstream, _ = listener.accept()
+                with upstream:
+                    upstream.settimeout(10)
+                    for _ in range(15):  # longer than the timeout, while the client sends nothing
+                        upstream.sendall(b"part")
+                        time.sleep(0.1)
+                    client.sendall(b"more")
+                    assert upstream.recv(4) == b"more"
+                    assert upstream.recv(4) == b""  # both sides quiet: the proxy ends it
+            proxy.shutdown()
+
+
+def test_no_error_page_is_written_into_an_open_tunnel(net, monkeypatch):
+    def broken(client, upstream):
+        raise ConnectionResetError
+
+    monkeypatch.setattr(egress_proxy, "tunnel", broken)
+    proxy, docs, _ = net
+    reply = raw(proxy, f"CONNECT docs.test:{docs.port} HTTP/1.1\r\n\r\n".encode())
+    assert reply == b"HTTP/1.1 200 Connection established\r\n\r\n"
 
 
 def tls_context(folder) -> ssl.SSLContext:

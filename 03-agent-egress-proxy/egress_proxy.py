@@ -16,6 +16,8 @@ import socket
 import socketserver
 import sys
 import threading
+import time
+from collections import deque
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -28,10 +30,11 @@ HOST = re.compile(rf"{LABEL}(?:\.{LABEL})*", re.ASCII)
 NUMERIC = re.compile(r"[0-9]+|0x[0-9a-f]*", re.ASCII)
 HEADER = re.compile(rb"[!#$%&'*+.^_`|~0-9A-Za-z-]+:[^\r\n\0]*")
 PER_HOP = {b"connection", b"keep-alive", b"te", b"trailer", b"upgrade", b"host", b"expect"}
-# IPv6 ranges that carry an IPv4 address inside: IPv4-mapped, 6to4, Teredo, NAT64.
-WRAPPERS = [
-    ipaddress.ip_network(n) for n in ("::ffff:0:0/96", "2002::/16", "2001::/32", "64:ff9b::/96")
-]
+# Public IPv6 addresses all come from this block. Outside it are the IPv4-mapped, IPv4-compatible,
+# NAT64 and old site-local ranges, some of which Python's is_global accepts.
+PUBLIC_V6 = ipaddress.ip_network("2000::/3")
+# Ranges inside that block that carry an IPv4 address: 6to4 and Teredo.
+WRAPPERS = [ipaddress.ip_network(n) for n in ("2002::/16", "2001::/32")]
 
 
 class Blocked(Exception):
@@ -54,6 +57,8 @@ def split_target(authority: str) -> tuple[str, int]:
 
 
 def is_public(address) -> bool:
+    if address.version == 6 and address not in PUBLIC_V6:
+        return False
     wrapped = any(address in network for network in WRAPPERS)
     return address.is_global and not address.is_multicast and not wrapped
 
@@ -69,7 +74,7 @@ class Policy:
 
     allow: dict[tuple[str, int], list]
     resolve: Callable[[str, int], list[str]] = system_resolver
-    log: list[dict] = field(default_factory=list)
+    log: deque[dict] = field(default_factory=lambda: deque(maxlen=1000))  # the newest decisions
     report: Callable[[dict], None] = lambda entry: None
 
     @classmethod
@@ -147,6 +152,7 @@ def rebuild(method: str, path: str, authority: str, headers: list[bytes]) -> tup
 
 
 def copy(source: socket.socket, target: socket.socket, limit: float = float("inf")) -> None:
+    """Copy until the source ends, either side fails, or `limit` bytes have passed."""
     try:
         while limit > 0 and (chunk := source.recv(int(min(65536, limit)))):
             target.sendall(chunk)
@@ -156,8 +162,26 @@ def copy(source: socket.socket, target: socket.socket, limit: float = float("inf
 
 
 def tunnel(client: socket.socket, upstream: socket.socket) -> None:
+    """Pass bytes both ways until both sides finish or the whole tunnel is quiet for TIMEOUT."""
+    last_active = time.monotonic()
+
     def one_way(source, target):
-        copy(source, target)
+        nonlocal last_active
+        try:
+            while True:
+                try:
+                    chunk = source.recv(65536)
+                except TimeoutError:
+                    # A client that only receives a long download is silent, but not idle.
+                    if time.monotonic() - last_active < TIMEOUT:
+                        continue
+                    break
+                if not chunk:
+                    break
+                last_active = time.monotonic()
+                target.sendall(chunk)
+        except OSError:
+            pass
         try:
             target.shutdown(socket.SHUT_WR)
         except OSError:
@@ -191,9 +215,12 @@ class Handler(socketserver.BaseRequestHandler):
 
     def connect(self, target: str, rest: bytes) -> None:
         with socket.create_connection(self.server.policy.check(target), TIMEOUT) as upstream:
-            self.request.sendall(b"HTTP/1.1 200 Connection established\r\n\r\n")
-            upstream.sendall(rest)
-            tunnel(self.request, upstream)
+            try:
+                self.request.sendall(b"HTTP/1.1 200 Connection established\r\n\r\n")
+                upstream.sendall(rest)
+                tunnel(self.request, upstream)
+            except OSError:
+                pass  # after the 200, an error page would be read as data from the site
 
     def forward(self, method: str, target: str, headers: list[bytes], rest: bytes) -> None:
         match = re.fullmatch(r"http://([^/?#\\]+)([/?][^#]*)?", target, re.IGNORECASE)
