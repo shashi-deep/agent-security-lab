@@ -37,8 +37,10 @@ def sign(key: Ed25519PrivateKey, kind: str, body: dict) -> dict:
 def genuine(public: Ed25519PublicKey, kind: str, signed: dict) -> bool:
     body = {k: v for k, v in signed.items() if k != "sig"}
     try:
-        public.verify(base64.b64decode(signed["sig"]), signed_bytes(kind, body))
-        return True
+        signature = base64.b64decode(signed["sig"])
+        public.verify(signature, signed_bytes(kind, body))
+        # Several base64 texts decode to the same bytes. Only the one the signer writes counts.
+        return base64.b64encode(signature).decode() == signed["sig"]
     except (InvalidSignature, KeyError, TypeError, ValueError):
         return False
 
@@ -53,10 +55,15 @@ class AuditLog:
     def __init__(self, path: Path, key: Ed25519PrivateKey) -> None:
         self.path, self.key = path, key
         self.seq, self.prev = 0, START
-        if path.exists() and (lines := path.read_text("utf-8").splitlines()):
-            self.seq, self.prev = json.loads(lines[-1])["seq"], line_hash(lines[-1])
+        if path.exists() and (text := path.read_text("utf-8")):
+            if not text.endswith("\n"):
+                raise ValueError(f"{path} ends in the middle of a line")
+            last = text.splitlines()[-1]
+            self.seq, self.prev = json.loads(last)["seq"], line_hash(last)
 
     def append(self, time: str, agent: str, action: str, args: dict) -> dict:
+        # The form the verifier will read back. For example, JSON turns number keys into text.
+        args = json.loads(canonical(args))
         body = {"seq": self.seq + 1, "time": time, "agent": agent, "action": action, "args": args}
         entry = sign(self.key, "entry", {**body, "prev": self.prev})
         line = canonical(entry)
@@ -197,7 +204,7 @@ def name_gaps(missing: set[int], end: int) -> list[Finding]:
 
 
 def check_history(good: dict, trusted: list[dict]) -> list[Finding]:
-    """A thief with the signing key can write a perfect log, but not an old checkpoint."""
+    """A stolen key can sign a new history, but cannot change a checkpoint stored before."""
     agreed = 0
     for point in sorted(trusted, key=lambda c: c["seq"]):
         seq = point["seq"]

@@ -99,6 +99,18 @@ def test_same_value_spelled_differently_is_an_edit(log):
     assert found(lines) == [("edited", 1, 1), ("edited", 2, 2)]
 
 
+@pytest.mark.parametrize("at", [4, 10])
+def test_respelled_signature_is_an_edit(log, at):
+    """The last base64 letter before the padding has spare bits that decoders ignore."""
+    lines, points = log
+    entry = json.loads(lines[at - 1])
+    letters = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"
+    sig = entry["sig"]
+    other = letters[letters.index(sig[-3]) ^ 1]
+    lines[at - 1] = canonical({**entry, "sig": f"{sig[:-3]}{other}=="})
+    assert found(lines, [points[10]]) == [("edited", at, at)]
+
+
 def test_truncation_is_invisible_without_a_checkpoint(log):
     lines, points = log
     assert found(lines[:7]) == []
@@ -130,6 +142,20 @@ def test_forged_checkpoint_is_reported_and_not_used(log):
     assert found(lines, [fake]) == [("unsigned", None, None)]
     entry = json.loads(lines[0])
     assert found(lines, [{**entry, "head": "x"}]) == [("unsigned", None, None)]
+
+
+def test_number_keys_are_logged_the_way_they_are_read_back(tmp_path):
+    lines, points = build(tmp_path / "log.jsonl", [{10: "a", 9: "b"}, (1, 2)])
+    assert found(lines, points.values()) == []
+
+
+@pytest.mark.parametrize("lost", [1, 20])
+def test_a_torn_last_line_stops_the_next_open(tmp_path, lost):
+    path = tmp_path / "log.jsonl"
+    build(path, [1, 2])
+    path.write_bytes(path.read_bytes()[:-lost])
+    with pytest.raises(ValueError):
+        AuditLog(path, KEY)
 
 
 def test_reopening_continues_the_same_chain(tmp_path):

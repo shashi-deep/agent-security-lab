@@ -1,4 +1,4 @@
-"""Tamper with a small agent log in nine ways and see which verifier notices.
+"""Tamper with an agent log in different ways and show which verifier design detects it.
 
 uv run python 07-tamper-evident-audit-log/demo.py
 """
@@ -43,7 +43,7 @@ def rehash(lines: list[str]) -> list[str]:
 
 
 def chain_only(lines: list[str]) -> bool:
-    """The simple version many posts describe: hashes, no signatures."""
+    """The baseline for comparison: hashes without signatures."""
     prev = START
     for seq, line in enumerate(lines, 1):
         entry = json.loads(line)
