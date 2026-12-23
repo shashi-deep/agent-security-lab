@@ -17,15 +17,20 @@ import re
 import secrets
 import sys
 from collections import Counter
+from collections.abc import Callable
 from pathlib import Path
 
-# Ids and enums the trace format needs. Everything else is searched.
-SKIP_KEYS = {"traceId", "spanId", "parentSpanId", "kind", "schemaUrl"} | {
+# Ids and times the trace format needs. A value under one of these keys is passed over only if it
+# has the right form, because a tool argument can use the same key for something else.
+FORMAT_KEYS = {"traceId", "spanId", "parentSpanId"} | {
     "startTimeUnixNano", "endTimeUnixNano", "timeUnixNano", "observedTimeUnixNano",
 }  # fmt: skip
+FORMAT_VALUE = re.compile(r"[0-9a-fA-F]{16}|[0-9a-fA-F]{32}|[0-9]{19}")
 OTLP_WRAPPER = re.compile(r"values?|\w+Value")  # these keys keep the name of the pair around them
+NOT_TEXT = {"intValue", "doubleValue", "bytesValue"}  # OTLP wrappers that cannot hold a tag
 SECRET_NAME = re.compile(
-    r"(?:^|[_\-. ])(?:pass(?:word|wd|phrase)?|secret|token|api[_-]?key|access[_-]?key|"
+    r"(?:^|[_\-. ]|(?-i:(?<=[a-z0-9])(?=[A-Z])))"  # the start of a word, camelCase included
+    r"(?:pass(?:word|wd|phrase)?|secret|token|api[_-]?key|access[_-]?key|"
     r"private[_-]?key|credentials?|authorization|cookie)$",
     re.IGNORECASE,
 )
@@ -34,16 +39,24 @@ PLACEHOLDER = re.compile(
     r"(?:os|process|env|config|settings|self)[.\[(].*|optional|string|redacted|your[_-].*",
     re.IGNORECASE,
 )
+# As printed on a card: groups of four, 4-6-5 or 4-6-4, or no gaps at all.
+CARD = re.compile(
+    r"(?:\d{4}[ -]?){3}\d{4}(?:[ -]?\d{1,3})?|\d{4}[ -]?\d{6}[ -]?\d{4,5}|\d{13,19}", re.ASCII
+)
 
 
 def luhn(text: str) -> bool:
+    if not CARD.fullmatch(text):
+        return False
     digits = [int(c) for c in re.sub(r"\D", "", text)]
     doubled = [d * 2 - 9 if d > 4 else d * 2 for d in digits[-2::-2]]
     return len(set(digits)) > 1 and (sum(doubled) + sum(digits[-1::-2])) % 10 == 0
 
 
 def iban(text: str) -> bool:
-    text = text.replace(" ", "").upper()
+    text = text.replace(" ", "")
+    if len(text) < 15:  # the shortest one, Norway's
+        return False
     return int("".join(str(int(c, 36)) for c in text[4:] + text[:4])) % 97 == 1
 
 
@@ -57,12 +70,24 @@ def looks_assigned(text: str) -> bool:
     return len(text) >= 6 and not PLACEHOLDER.fullmatch(text)
 
 
+def leading_part(valid: Callable[[str], bool]) -> Callable[[str], str]:
+    """Drop groups from the end until the rest is valid: an expiry date or a currency may follow."""
+
+    def check(text: str) -> str:
+        while text and not valid(text):
+            text = text[: max(text.rfind(" "), text.rfind("-"), 0)]
+        return text
+
+    return check
+
+
 def looks_random(text: str) -> bool:
     mixed = re.search(r"[0-9]", text) and re.search(r"[a-z]", text) and re.search(r"[A-Z]", text)
     return bool(mixed) and entropy(text) >= 4.2
 
 
 # (label, pattern, extra check). The secret is group "v" if there is one, else the whole match.
+# A check says whether to mask it, or returns the leading part to mask.
 DETECTORS = [
     (label, re.compile(pattern, flags), check)
     for label, pattern, flags, check in [
@@ -82,13 +107,25 @@ DETECTORS = [
         (
             "assigned",
             r"(?:password|passwd|pwd|passphrase|secret|token|api[_-]?key|access[_-]?key)"
-            r"[\"']?\s*(?:[:=]|\bis\b(?=\s*\S*\d))\s*[\"']?(?P<v>[^\s\"',;&]{6,})",
+            r"[\"']?\s*(?:[:=]|\bis\b(?=\s*\S*\d))\s*[\"']?"
+            # A quoted value runs to its closing quote and may contain spaces.
+            r"(?P<v>(?<=\")[^\"\n]{6,}|(?<=')[^'\n]{6,}|[^\s\"',;&]{6,})",
             re.IGNORECASE,
             looks_assigned,
         ),
-        ("email", r"(?<![\w.+/-])[\w.+-]+@[\w-]+(?:\.[\w-]+)*\.[A-Za-z]{2,}(?![\w/:])", 0, None),
-        ("card", r"(?<![\w.-])[3-6]\d(?:[ -]?\d){11,17}(?![\w-])", 0, luhn),
-        ("iban", r"\b[A-Z]{2}\d{2}(?: ?[A-Z0-9]{4}){3,7}(?: ?[A-Z0-9]{1,3})?\b", 0, iban),
+        (
+            "email",  # but not a git remote such as git@host:org/repo
+            r"(?<![\w.+/-])[\w.+-]+@[\w-]+(?:\.[\w-]+)*\.[A-Za-z]{2,}(?![\w/]|:[\w.~-]*/)",
+            0,
+            None,
+        ),
+        ("card", r"(?<![\w.-])[3-6]\d(?:[ -]?\d){11,17}(?![\w-])", 0, leading_part(luhn)),
+        (
+            "iban",
+            r"\b[A-Z]{2}\d{2}(?: ?[A-Z0-9]{4}){2,7}(?: ?[A-Z0-9]{1,3})?\b",
+            0,
+            leading_part(iban),
+        ),
         ("us-ssn", r"(?<![\w-])(?!000|666|9)\d{3}-(?!00)\d\d-(?!0000)\d{4}(?![\w-])", 0, None),
         ("phone", r"(?<![\w+])\+[1-9]\d{0,2}[ .-]?(?:\(?\d{1,4}\)?[ .-]?){2,5}\d{2,4}\b", 0, None),
         (
@@ -116,46 +153,49 @@ class Redactor:
     def text(self, text: str) -> str:
         if text.lstrip()[:1] in ("{", "["):
             try:
-                inner = json.loads(text)
+                return json.dumps(self.value(json.loads(text)), ensure_ascii=False)
             except (ValueError, RecursionError):
-                pass
-            else:
-                return json.dumps(self.value(inner), ensure_ascii=False)
+                pass  # not JSON, or nested too deeply to walk: search it as plain text
         for label, pattern, check in DETECTORS:
-
-            def swap(match: re.Match, label=label, check=check) -> str:
-                group = "v" if "v" in match.re.groupindex else 0
-                secret = match[group]
-                if check and not check(secret):
-                    return match[0]
-                start, end = match.start(group) - match.start(), match.end(group) - match.start()
-                return match[0][:start] + self.mask(label, secret) + match[0][end:]
-
-            text = pattern.sub(swap, text)
+            text = self.replace(text, label, pattern, check)
         return text
+
+    def replace(self, text: str, label: str, pattern: re.Pattern, check) -> str:
+        group = "v" if "v" in pattern.groupindex else 0
+        parts, done, at = [], 0, 0
+        while match := pattern.search(text, at):
+            verdict = check(match[group]) if check else True
+            if not verdict:
+                at = match.start() + 1  # a real number can start inside a match that fails
+                continue
+            secret = verdict if isinstance(verdict, str) else match[group]
+            parts += [text[done : match.start(group)], self.mask(label, secret)]
+            done = at = match.start(group) + len(secret)
+        return "".join(parts) + text[done:]
 
     def value(self, value, name: str = ""):
         """Walk plain JSON and OTLP's wrapped form, where a pair is {"key": ..., "value": ...}."""
         if isinstance(value, dict):
             if isinstance(value.get("key"), str) and "value" in value:
                 return {**value, "value": self.value(value["value"], value["key"])}
-            return {
-                self.text(key): item
-                if key in SKIP_KEYS
-                else self.value(item, name if OTLP_WRAPPER.fullmatch(key) else key)
-                for key, item in value.items()
-            }
+            return dict(self.pair(key, item, name) for key, item in value.items())
         if isinstance(value, list):
             return [self.value(item, name) for item in value]
-        if isinstance(value, str):
-            masked = self.text(value)
-            if masked == value and SECRET_NAME.search(name) and looks_assigned(value):
-                return self.mask("named-secret", value)
-            return masked
-        if type(value) is int and len(str(value)) > 12:  # a card number sent as a number
-            masked = self.text(str(value))
-            return value if masked == str(value) else masked
+        if isinstance(value, str) or type(value) is int:  # card numbers and PINs arrive as numbers
+            text = str(value)
+            masked = self.text(text)
+            if masked == text and SECRET_NAME.search(name) and looks_assigned(text):
+                masked = self.mask("named-secret", text)
+            return value if masked == text else masked
         return value
+
+    def pair(self, key: str, item, name: str) -> tuple:
+        if key in FORMAT_KEYS and FORMAT_VALUE.fullmatch(str(item)):
+            return key, item
+        cleaned = self.value(item, name if OTLP_WRAPPER.fullmatch(key) else key)
+        if key in NOT_TEXT and cleaned != item:
+            return "stringValue", cleaned
+        return self.text(key), cleaned
 
 
 def main() -> None:

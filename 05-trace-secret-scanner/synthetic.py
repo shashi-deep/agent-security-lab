@@ -107,7 +107,7 @@ PLAIN: dict[str, tuple[Maker, list[str]]] = {
     ),
 }
 
-# Real leaks with nothing for a pattern to hold on to, or with the pattern broken up.
+# Sensitive values without a shape a pattern can describe, or with the shape broken up.
 HARD: dict[str, tuple[Maker, list[str]]] = {
     "password without a cue": (passphrase, ["log in as admin with {}", "try {} instead"]),
     "person name": (person, ["the patient is {}", "refund for {} approved"]),
