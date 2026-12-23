@@ -13,12 +13,12 @@ runs against local toy targets.
 | [03 agent egress proxy](03-agent-egress-proxy) | A tool is talked into calling the wrong host | Blocked 5 of 5 bad requests; a careful check inside the tool let 2 through |
 | [04 tool policy engine](04-tool-policy-engine) | Nothing outside the model decides which calls may run | 0 of 23 bypass attempts allowed, 8 of 8 normal tasks allowed |
 | [05 trace secret scanner](05-trace-secret-scanner) | LLM traces export passwords and personal data | Missed 0 of 780 secrets with a known shape, and 420 of 480 without one |
-| [06 memory poisoning demo](06-memory-poisoning-demo) | One bad page changes what the agent believes later | PENDING06 |
+| [06 memory poisoning demo](06-memory-poisoning-demo) | One bad page changes what the agent believes later | The false fact was used in 7 of 10 later runs, in 8 of 10 with source labels, and in 0 of 10 with trust enforced in code |
 | [07 tamper-evident audit log](07-tamper-evident-audit-log) | Someone edits the agent's log after an incident | Caught 9 of 9 kinds of tampering; 2 of them only with a checkpoint stored elsewhere |
 
 ## What the results have in common
 
-- **Rules in code held. Requests to the model did not always.** In 01 and 06 the same attack is tried
+- **Rules in code held, and notes in the prompt did not.** In 01 and 06 the same attack is tried
   against both kinds of control.
 - **Pattern matching is good at shapes and poor at meaning.** In these tests it found every invisible
   character and every cloud key, and missed politely worded instructions and people's names.
