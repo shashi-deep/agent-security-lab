@@ -1,0 +1,4 @@
+[
+  {"host": "docs.python.org", "port": 443},
+  {"host": "tools.internal.example", "port": 8080, "networks": ["10.20.0.0/16"]}
+]
