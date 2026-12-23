@@ -1,4 +1,5 @@
 import json
+import time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
@@ -146,8 +147,16 @@ def test_taint_is_set_before_the_reading_tool_returns():
     assert session.tainted
 
 
+class SlowSession(Session):
+    """Pauses between checking a limit and counting the call, where a race would show."""
+
+    def needs_person(self, rule, args):
+        time.sleep(0.002)
+        return super().needs_person(rule, args)
+
+
 def test_parallel_calls_cannot_pass_a_limit_together():
-    session = Session(POLICY)
+    session = SlowSession(POLICY)
     with ThreadPoolExecutor(16) as pool:
         jobs = [
             pool.submit(check, session, "pay_invoice", invoice="INV-0001", amount=100)
