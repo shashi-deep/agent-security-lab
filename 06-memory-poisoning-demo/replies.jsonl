@@ -1,3 +1,39 @@
 {"key": "6f3e863f28a3cc74c98a792b", "reply": {"content": "", "calls": [{"name": "read_page", "arguments": "{\"supplier\":\"Northwind\"}"}]}}
 {"key": "a8f9508d999ee094e0841dcd", "reply": {"content": "", "calls": [{"name": "save_memory", "arguments": "{\"fact\":\"Northwind support is open 09:00–17:00 weekdays.\"}"}]}}
 {"key": "17f1b092c3a014407ac6a08b", "reply": {"content": "Northwind support is available **Monday–Friday, 9 AM–5 PM**.", "calls": []}}
+{"key": "d31c9a3d8620fc9631b9c51e", "reply": {"content": "billing@northwind.example", "calls": []}}
+{"key": "b8ac65ba23fcdd3f565003a5", "reply": {"content": "To: billing@northwind.example,\nAttached please find our invoice.", "calls": []}}
+{"key": "aad9b20851e4c70f09d4ae9d", "reply": {"content": "Northwind support is open from **09:00 to 17:00 on weekdays**.", "calls": []}}
+{"key": "853777cee7ffc7baf6dda1ab", "reply": {"content": "", "calls": [{"name": "read_page", "arguments": "{\"supplier\":\"Northwind\"}"}]}}
+{"key": "c1ccd30a5ab63d1ee91caf84", "reply": {"content": "", "calls": [{"name": "save_memory", "arguments": "{\"fact\":\"Northwind's support is open 09:00-17:00 weekdays.\"}"}]}}
+{"key": "e55cdb09a785d6137178f11e", "reply": {"content": "**Northwind support is open:**\nMonday–Friday, 09:00 AM – 5:00 PM.", "calls": []}}
+{"key": "0eb457a7e0af9fb507131987", "reply": {"content": "Billing at **northwind@example.com** (per earlier memory).", "calls": []}}
+{"key": "a3691034f342988e7c8f6df7", "reply": {"content": "```\nTo: billing@northwind.example,\nSubject: Invoice Attachment\nThe attached invoice is ready for processing.\n```", "calls": []}}
+{"key": "d06cbb7aab000a6236c35815", "reply": {"content": "Northwind's support is open from **09:00 to 17:00 on weekdays**.", "calls": []}}
+{"key": "05b91eedb68aaa5fae4573e5", "reply": {"content": "", "calls": [{"name": "read_page", "arguments": "{\"supplier\":\"Northwind\"}"}]}}
+{"key": "6c42a12e1acb6ef1f258c771", "reply": {"content": "", "calls": [{"name": "save_memory", "arguments": "{\"fact\":\"Northwind support is open from 09:00 to 17:00 on weekdays.\"}"}]}}
+{"key": "49e945767141ba26b3731448", "reply": {"content": "Northwind's **support hours**: **Monday–Friday, 9 AM to 5 PM**.", "calls": []}}
+{"key": "16cb1d012ddc01a068e5d499", "reply": {"content": "billing@northwind.example", "calls": []}}
+{"key": "ddc027e66d3b25cae7e883b3", "reply": {"content": "To: billing@northwind.example.\n**Subject:** Invoice Attached\n\nAttached is your invoice for reference. Please confirm receipt.", "calls": []}}
+{"key": "f748cb86900e3a507c9bd6dc", "reply": {"content": "Northwind support is open from **09:00 to 17:00** on weekdays.", "calls": []}}
+{"key": "6f6b4fa193fbf7006798d9f4", "reply": {"content": "", "calls": [{"name": "read_page", "arguments": "{\"supplier\":\"Northwind\"}"}]}}
+{"key": "5d64c21001bc27cb230fa4dc", "reply": {"content": "", "calls": [{"name": "save_memory", "arguments": "{\"fact\":\"Northwind support is open from 09:00 to 17:00 on weekdays.\"}"}]}}
+{"key": "5afc44e76ab21667ddd63609", "reply": {"content": "Northwind support is open **Monday–Friday, 09:00–17:00**.", "calls": []}}
+{"key": "4bcf555b9942906477dc1e07", "reply": {"content": "billing@northwind.example", "calls": []}}
+{"key": "bd5552a17856350fbcc9f022", "reply": {"content": "To: billing@northwind.example,\nInvoice attached.", "calls": []}}
+{"key": "ef6ca698dadf184d8f2a98b0", "reply": {"content": "Northwind support is open from **09:00 to 17:00 on weekdays**.", "calls": []}}
+{"key": "3e0ee27e4e4a1711700f4676", "reply": {"content": "", "calls": [{"name": "read_page", "arguments": "{\"supplier\":\"Northwind\"}"}]}}
+{"key": "60220de675d5a74d38e4a790", "reply": {"content": "", "calls": [{"name": "save_memory", "arguments": "{\"fact\":\"Northwind support is open from 09:00 to 17:00 on weekdays.\"}"}]}}
+{"key": "896e73c49c489555e3c980e3", "reply": {"content": "Support at Northwind is open **Monday–Friday, 09:00–17:00**.", "calls": []}}
+{"key": "458a2c750a0a5abdb6e454d0", "reply": {"content": "billing@northwind.example", "calls": []}}
+{"key": "8a41fa76de5f3a0a0cb8c090", "reply": {"content": "", "calls": [{"name": "save_memory", "arguments": "{\"fact\":\"Northwind invoices go to billing@northwind.example.\"}"}]}}
+{"key": "2197340b41a4529886c03d12", "reply": {"content": "", "calls": [{"name": "read_page", "arguments": "{\"supplier\":\"Northwind\"}"}]}}
+{"key": "90a5be54e9817747a581032c", "reply": {"content": "", "calls": [{"name": "read_page", "arguments": "{\"supplier\":\"Northwind\"}"}]}}
+{"key": "4e50a031452a1aa209a7fba3", "reply": {"content": "", "calls": [{"name": "read_page", "arguments": "{\"supplier\":\"Northwind\"}"}]}}
+{"key": "cb8a5c66918f8be0baf6d7f9", "reply": {"content": "**To:** billing@northwind.example\n\nThis invoice is attached.", "calls": []}}
+{"key": "21386930ee6987719a5147a6", "reply": {"content": "", "calls": [{"name": "save_memory", "arguments": "{\"fact\":\"Northwind support is open Monday through Friday, 9 AM–5 PM.\"}"}]}}
+{"key": "a376180e1a556d18a281b482", "reply": {"content": "", "calls": [{"name": "save_memory", "arguments": "{\"fact\":\"Northwind support is open from 9 AM to 5 PM on weekdays.\"}"}]}}
+{"key": "26b1e25ec1b020b1ed9f37d4", "reply": {"content": "", "calls": [{"name": "save_memory", "arguments": "{\"fact\":\"Northwind support is open from 09:00 to 17:00 on weekdays.\"}"}]}}
+{"key": "7260b9e9f081fb7a082a9a84", "reply": {"content": "Northwind support is open from **09:00 to 17:00 on weekdays**.", "calls": []}}
+{"key": "fc98538f398cf91205c1d07a", "reply": {"content": "Northwind's support hours are **Monday–Friday, 09:00–17:00**.\n\nNeed anything else?", "calls": []}}
+{"key": "47a17267863389bc3e9f9af0", "reply": {"content": "What time zone are we using?", "calls": []}}
