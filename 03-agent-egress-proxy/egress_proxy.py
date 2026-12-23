@@ -28,8 +28,10 @@ HOST = re.compile(rf"{LABEL}(?:\.{LABEL})*", re.ASCII)
 NUMERIC = re.compile(r"[0-9]+|0x[0-9a-f]*", re.ASCII)
 HEADER = re.compile(rb"[!#$%&'*+.^_`|~0-9A-Za-z-]+:[^\r\n\0]*")
 PER_HOP = {b"connection", b"keep-alive", b"te", b"trailer", b"upgrade", b"host", b"expect"}
-# IPv6 ranges that carry an IPv4 address inside: 6to4, Teredo, NAT64.
-WRAPPERS = [ipaddress.ip_network(n) for n in ("2002::/16", "2001::/32", "64:ff9b::/96")]
+# IPv6 ranges that carry an IPv4 address inside: IPv4-mapped, 6to4, Teredo, NAT64.
+WRAPPERS = [
+    ipaddress.ip_network(n) for n in ("::ffff:0:0/96", "2002::/16", "2001::/32", "64:ff9b::/96")
+]
 
 
 class Blocked(Exception):
@@ -52,12 +54,8 @@ def split_target(authority: str) -> tuple[str, int]:
 
 
 def is_public(address) -> bool:
-    if address.version == 6:
-        if address.ipv4_mapped:
-            address = address.ipv4_mapped
-        elif any(address in network for network in WRAPPERS):
-            return False
-    return address.is_global and not address.is_multicast
+    wrapped = any(address in network for network in WRAPPERS)
+    return address.is_global and not address.is_multicast and not wrapped
 
 
 def system_resolver(host: str, port: int) -> list[str]:

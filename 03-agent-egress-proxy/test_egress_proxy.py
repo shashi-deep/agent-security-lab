@@ -10,7 +10,7 @@ from cryptography import x509
 from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.asymmetric import ec
 from cryptography.x509.oid import NameOID
-from egress_proxy import Blocked, EgressProxy, Policy, is_public
+from egress_proxy import Blocked, EgressProxy, Policy, is_public, split_target
 from local_net import SECRET, Site, fetch, lookup
 
 LOCAL = ["127.0.0.0/8"]
@@ -110,6 +110,17 @@ def test_host_tricks_are_blocked_without_a_dns_lookup(host):
     assert checker.log[0]["verdict"] == "blocked"
 
 
+@pytest.mark.parametrize(
+    ("target", "reason"),
+    [("127.1:80", "IP address"), ("[::1]:80", "IP address"), ("a.test@b.test:80", "user name")],
+)
+def test_the_reason_names_the_trick(target, reason):
+    with pytest.raises(Blocked, match=reason):
+        split_target(target)
+    with pytest.raises(Blocked, match=reason):  # such a host cannot be put on the list either
+        Policy.load([{"host": target.rpartition(":")[0], "port": 80}])
+
+
 def test_port_is_part_of_the_rule():
     checker, _ = policy(["93.184.215.14"])
     assert checker.check("API.test:443") == ("93.184.215.14", 443)
@@ -137,7 +148,7 @@ def test_a_private_host_must_stay_in_its_own_network():
 @pytest.mark.parametrize(
     "address",
     ["0.0.0.0", "100.64.0.1", "224.0.0.1", "::1", "fe80::1", "fd00::1", "2002:7f00:1::", "::",
-     "64:ff9b::7f00:1", "::ffff:192.168.0.1"],
+     "64:ff9b::7f00:1", "64:ff9b::5db8:d70e", "::ffff:192.168.0.1", "::ffff:93.184.215.14"],
 )  # fmt: skip
 def test_special_addresses_are_not_public(address):
     assert not is_public(ipaddress.ip_address(address))
@@ -173,8 +184,30 @@ def test_host_header_is_rewritten_and_only_one_request_passes(net):
     assert reply.startswith(b"HTTP/1.0 200")
     assert [request[1] for request in docs.requests] == ["/one"]
     headers = docs.requests[0][2]
-    assert headers["Host"] == target.decode() and headers["X-Keep"] == "1"
+    assert headers.get_all("Host") == [target.decode()] and headers["X-Keep"] == "1"
     assert "Proxy-Authorization" not in headers
+
+
+def test_nothing_after_the_declared_body_is_passed_on():
+    with socket.create_server(("127.0.0.1", 0)) as listener:
+        port = listener.getsockname()[1]
+        entry = {"host": "docs.test", "port": port, "networks": LOCAL}
+        with EgressProxy(Policy.load([entry], resolve=lookup)) as proxy:
+            threading.Thread(target=proxy.serve_forever, args=(0.02,), daemon=True).start()
+            with socket.create_connection(proxy.server_address, 10) as client:
+                line = f"POST http://docs.test:{port}/ HTTP/1.1\r\n".encode()
+                client.sendall(line + b"Content-Length: 4\r\n\r\nbodyGET /second HTTP/1.1\r\n\r\n")
+                upstream, _ = listener.accept()
+                with upstream:
+                    upstream.settimeout(0.5)
+                    received = b""
+                    try:
+                        while chunk := upstream.recv(4096):
+                            received += chunk
+                    except TimeoutError:
+                        pass
+            proxy.shutdown()
+    assert received.endswith(b"\r\n\r\nbody")
 
 
 @pytest.mark.parametrize(

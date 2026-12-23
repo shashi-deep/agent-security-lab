@@ -26,12 +26,12 @@ class Site:
 
     def __init__(self, text: str, redirects: dict[str, str] | None = None) -> None:
         site = self
-        self.requests: list[tuple[str, str, dict, bytes]] = []
+        self.requests: list[tuple] = []  # (method, path, headers, body)
 
         class Handler(BaseHTTPRequestHandler):
             def do_GET(self) -> None:
                 body = self.rfile.read(int(self.headers.get("Content-Length") or 0))
-                site.requests.append((self.command, self.path, dict(self.headers), body))
+                site.requests.append((self.command, self.path, self.headers, body))
                 goto = (redirects or {}).get(self.path)
                 self.send_response(302 if goto else 200)
                 if goto:

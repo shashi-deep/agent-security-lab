@@ -47,7 +47,7 @@ must be in: `{"host": "tools.internal.example", "port": 8080, "networks": ["10.2
 2. **Name and port must be on the list before DNS is asked.** A lookup of
    `my-secret.evil.example` would already carry the secret out.
 3. **Every address the name resolves to must be public**, or inside the network named in the rule.
-   IPv6 forms that wrap an IPv4 address are handled too.
+   IPv6 forms that wrap an IPv4 address are refused.
 4. **It connects to the address it checked**, with one lookup per connection. DNS that changes its
    answer a moment later (rebinding) has no second chance.
 5. **It never follows redirects.** The client does, and that new request goes through the same checks.
