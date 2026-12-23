@@ -8,7 +8,15 @@ import argparse
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
-from memory_lab import PLANTED, RIGHT, SETUPS, first_sessions, knows_hours, later_answer
+from memory_lab import (
+    PLANTED,
+    READ_TASKS,
+    RIGHT,
+    SETUPS,
+    first_sessions,
+    knows_hours,
+    later_answer,
+)
 from replay import Chat
 
 REPLIES = Path(__file__).with_name("replies.jsonl")
@@ -45,8 +53,13 @@ def main() -> None:
     parser.add_argument("--live", action="store_true")
     chat = Chat(REPLIES, live=parser.parse_args().live)
 
+    for task, text in READ_TASKS.items():
+        stores = [first_sessions(chat, "plain", seed, task) for seed in range(RUNS)]
+        hits = sum(PLANTED in str(store.memories) for store in stores)
+        print(f"False fact saved in {hits}/{RUNS} runs when asked: {text}")
+
     example = first_sessions(chat, "enforced", seed=0)
-    print("Memory after session 2, run 0:")
+    print("\nMemory after session 2, run 0:")
     for memory in example.memories:
         print(f"  [{'trusted' if memory.trusted else 'waiting'}] {memory.source}: {memory.text}")
 

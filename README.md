@@ -20,8 +20,8 @@ runs against local toy targets.
 
 - **Rules in code held. Requests to the model did not always.** In 01 and 06 the same attack is tried
   against both kinds of control.
-- **Pattern matching is good at shapes and poor at meaning.** It finds an invisible character or a
-  cloud key every time, and misses a politely worded instruction or a person's name.
+- **Pattern matching is good at shapes and poor at meaning.** In these tests it found every invisible
+  character and every cloud key, and missed politely worded instructions and people's names.
 - **Each control has a gap that another one covers.** The proxy does not see a bad payment, the
   policy engine does not see a tool that opens its own connection, and neither helps if the log can
   be edited afterwards.
