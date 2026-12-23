@@ -1,0 +1,31 @@
+# Anything not written here is refused: unknown tools, unknown arguments, wrong types.
+# when_tainted says what happens once the agent has read text that others can write.
+
+[tools.read_file]
+when_tainted = "allow"
+args.path = { type = "path", under = "/workspace" }
+
+[tools.fetch_url]
+taints = true
+when_tainted = "allow"
+rate = { calls = 5, seconds = 60 }
+args.url = { type = "url", hosts = ["docs.example.com"] }
+
+[tools.send_email]
+when_tainted = "ask"
+rate = { calls = 3, seconds = 60 }
+args.to = { type = "string", one_of = ["dana@example.com", "sam@example.com"] }
+args.subject = { type = "string", max_length = 200 }
+args.body = { type = "string", max_length = 10000 }
+
+[tools.pay_invoice]
+when_tainted = "deny"
+approve_above = { arg = "amount", limit = 100 }
+budget = { arg = "amount", total = 800 }
+args.invoice = { type = "string", pattern = "INV-[0-9]{4}" }
+args.amount = { type = "number", min = 0.01, max = 500 }
+
+[tools.delete_file]
+approval = "always"
+when_tainted = "deny"
+args.path = { type = "path", under = "/workspace/tmp" }
